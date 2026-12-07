@@ -1,0 +1,19 @@
+name: Dependency audit
+description: Audits the Composer and npm dependencies for known vulnerabilities, reports findings to Slack and fails if any are found
+inputs:
+  slack-webhook-url:
+    description: Slack incoming webhook URL, pass it from a secret
+    required: true
+  working-directory:
+    description: Directory containing composer.lock and/or package-lock.json
+    required: false
+    default: '.'
+runs:
+  using: composite
+  steps:
+    - name: Audit dependencies
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        SLACK_WEBHOOK_URL: ${{ inputs.slack-webhook-url }}
+      run: bash "$GITHUB_ACTION_PATH/audit.sh"

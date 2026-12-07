@@ -19,6 +19,7 @@ Reusable GitHub Actions and related CI/CD tooling maintained by TYPO3 GmbH for i
 | [`setup-php`](setup-php/action.yml)                   | Composite action | Sets up PHP via `shivammathur/setup-php` with `pcov` coverage. Input: `php-version`. |
 | [`setup-node`](setup-node/action.yml)                 | Composite action | Sets up Node.js via `actions/setup-node`. Input: `node-version` (default `24`).     |
 | [`setup-node-version-file`](setup-node-version-file/action.yml) | Composite action | Sets up Node.js using the version from the project's `.nvmrc`.            |
+| [`dependency-audit`](dependency-audit/action.yml)     | Composite action | Runs `composer audit` and `npm audit`, reports findings to Slack and fails if any.  |
 | [`deployer`](deployer/README.md)                      | Deployer recipe  | Generic [Deployer](https://deployer.org) recipe for PHP projects on T3G vhosts.     |
 
 ## Usage
@@ -47,6 +48,40 @@ pin to a commit SHA instead:
 ```yaml
       - uses: TYPO3GmbH/infra-github-actions/setup-php@<commit-sha>
 ```
+
+### Daily dependency audit
+
+`dependency-audit` audits `composer.lock` and `package-lock.json` (whichever exist, including dev dependencies)
+against the known security advisories. Nothing is installed, only the lock files are checked. If vulnerabilities are
+found or an audit fails, a message is sent to the Slack incoming webhook and the job fails. A clean audit sends
+nothing.
+
+`.github/workflows/dependency-audit.yaml` in the project:
+
+```yaml
+name: Dependency audit
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: TYPO3GmbH/infra-github-actions/dependency-audit@main
+        with:
+          slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          # working-directory: '.'
+```
+
+The PHP, Composer, Node.js and npm versions of the runner image are sufficient. Scheduled workflows only run on the
+default branch, and GitHub disables them in public repositories after 60 days without activity.
 
 The Deployer recipe is not a GitHub Action. See [`deployer/README.md`](deployer/README.md) for how to include it.
 
